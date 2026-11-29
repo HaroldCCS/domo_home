@@ -118,6 +118,10 @@ export interface Camera {
   ptz: boolean;
   /** Pide código (server/locks.py). */
   locked?: boolean;
+  /** Piso que ve, si no es el suyo (p. ej. una cámara del 2.º piso que mira al patio). */
+  ground_floor?: number | null;
+  /** Calibración foto ↔ plano para ubicar en la casa (server/locate.py). */
+  calibration?: Calibration | null;
   /** Este navegador puede verla (sin código, o con el código vigente). */
   access?: boolean;
   default_quality: 'sd' | 'hd';
@@ -147,6 +151,24 @@ export function cameraCondition(c: Camera): 'disabled' | 'nosignal' | 'offline' 
   return 'ok';
 }
 
+export interface Calibration {
+  floor: number;
+  points: { img: [number, number]; plan: [number, number] }[];
+  /** Error medio de los puntos marcados, en metros. */
+  error_m: number;
+  pose?: { x: number; y: number } | null;
+  at: number;
+  by?: string;
+}
+
+/** Dónde está en la casa (punto de apoyo del recuadro), en metros del modelo 3D. */
+export interface Where {
+  x: number;
+  z: number;
+  floor: number;
+  method: 'calibrada' | 'aproximada';
+}
+
 export type SearchTarget = 'person' | 'cat';
 export interface SearchBox {
   label: string;
@@ -161,6 +183,8 @@ export interface SearchBox {
   identity?: string | null;
   /** Parecido a lo ya marcado: solo una sugerencia, no cuenta hasta confirmarla. */
   suggestion?: { identity: string; score: number; margin: number };
+  /** Dónde está en la casa (solo en el detalle). */
+  where?: Where | null;
 }
 export interface ManualEntry {
   kind: 'added' | 'rejected' | 'labeled';
@@ -188,7 +212,7 @@ export interface SearchSummary {
   progress?: { done: number; total: number; worker: string } | null;
   error?: string | null;
   size: number;
-  summary: { counts: Record<string, number>; min: number; max: number; identities?: string[] } | null;
+  summary: { counts: Record<string, number>; min: number; max: number; identities?: string[]; merged?: number } | null;
   engine: SearchEngine | null;
   ms: number | null;
   analyses_count: number;
@@ -247,6 +271,10 @@ export const api = {
     req<SearchDetail>(`/api/searches/${id}/manual/${cam}`, { method: 'PUT', body: JSON.stringify({ entries }) }),
   deleteSearch: (id: string) => req<{ ok: boolean }>(`/api/searches/${id}`, { method: 'DELETE' }),
   detector: () => req<{ workers: DetectorWorker[] }>('/api/detector'),
+  calibration: (id: string) => req<{ calibration: Calibration | null }>(`/api/cameras/${id}/calibration`),
+  saveCalibration: (id: string, floor: number, points: Calibration['points']) =>
+    req<{ calibration: Calibration }>(`/api/cameras/${id}/calibration`, { method: 'PUT', body: JSON.stringify({ floor, points }) }),
+  deleteCalibration: (id: string) => req<{ calibration: null }>(`/api/cameras/${id}/calibration`, { method: 'DELETE' }),
   unlock: (id: string, pin: string) =>
     req<{ ok: boolean }>(`/api/cameras/${id}/unlock`, { method: 'POST', body: JSON.stringify({ pin }) }),
   snapshotUrl: (id: string, t: number) => `/api/cameras/${id}/snapshot.jpg?t=${t}`,

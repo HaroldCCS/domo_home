@@ -8,15 +8,46 @@ import { api, type SearchSummary, type SearchTarget } from '../api';
  * Monitor, el aviso sigue.
  */
 
-export type Panel = null | { kind: 'menu' } | { kind: 'history' } | { kind: 'detail'; id: string };
+export type Panel =
+  | null
+  | { kind: 'menu' }
+  | { kind: 'history' }
+  | { kind: 'detail'; id: string }
+  | { kind: 'calibrate'; camera: string; back?: Panel };
+
+/** Lo que se muestra en el modelo 3D (fase 4): las detecciones ubicadas de una búsqueda. */
+export interface HouseMark {
+  x: number;
+  z: number;
+  floor: number;
+  label: string;
+  detail: string;
+  color: string;
+  approx: boolean;
+}
+export interface HouseView {
+  searchId: string;
+  title: string;
+  marks: HouseMark[];
+}
 
 interface State {
   panel: Panel;
   tracked: SearchSummary[];
+  house: HouseView | null;
 }
 
 const KEY = 'domo-home:search-tracked';
-let state: State = { panel: null, tracked: leer() };
+const HOUSE_KEY = 'domo-home:house-view';
+let state: State = { panel: null, tracked: leer(), house: leerCasa() };
+
+function leerCasa(): HouseView | null {
+  try {
+    return JSON.parse(localStorage.getItem(HOUSE_KEY) ?? 'null') as HouseView | null;
+  } catch {
+    return null;
+  }
+}
 const listeners = new Set<() => void>();
 let timer = 0;
 
@@ -30,6 +61,14 @@ function leer(): SearchSummary[] {
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
+  if ('house' in next) {
+    try {
+      if (state.house) localStorage.setItem(HOUSE_KEY, JSON.stringify(state.house));
+      else localStorage.removeItem(HOUSE_KEY);
+    } catch {
+      /* sin almacenamiento */
+    }
+  }
   if (next.tracked) {
     try {
       localStorage.setItem(KEY, JSON.stringify(state.tracked));
@@ -79,6 +118,9 @@ export const search = {
     set({ tracked: state.tracked.filter((t) => t.id !== id) });
   },
   resume: schedule,
+  /** Mostrar en la casa 3D (la app cambia a la vista 3D). */
+  showInHouse: (house: HouseView) => set({ house, panel: null }),
+  clearHouse: () => set({ house: null }),
 };
 
 export function useSearch() {

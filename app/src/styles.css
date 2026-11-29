@@ -479,3 +479,34 @@ a.tab { text-decoration: none; }
 .badge--flag { display: inline-flex; align-items: center; gap: 4px; background: rgba(96, 165, 250, 0.16); color: #93c5fd; font-weight: 600; }
 .sbox__tag--suggest { background: #c4b5fd; color: #2e1065; font-style: italic; }
 .sedit__suggest { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: #ddd6fe; }
+
+/* ---------- fase 4: ubicación en la casa */
+.sloc { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 0 12px 10px; font-size: 13px; color: var(--text); }
+.sloc__item { display: inline-flex; align-items: center; gap: 4px; }
+.sloc__item small { color: var(--dim); }
+.sloc__cal { font-size: 13px; margin-left: auto; }
+.hmark { background: rgba(15, 17, 21, 0.88); color: #fff; border: 2px solid; border-radius: 10px; padding: 4px 8px; display: grid; gap: 1px; white-space: nowrap; font-size: 13px; pointer-events: none; }
+.hmark small { color: #cbd5e1; font-size: 11px; }
+.hbanner { position: absolute; top: 56px; left: 12px; z-index: 5; display: flex; align-items: center; gap: 8px; background: rgba(15, 17, 21, 0.85); color: #fff; padding: 6px 8px 6px 12px; border-radius: 10px; font-size: 13px; }
+.cal__hint { margin: 0 0 8px; }
+.cal__ok { color: var(--live); margin: 0 0 8px; }
+.cal { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; align-items: start; }
+@media (max-width: 800px) { .cal { grid-template-columns: 1fr; } }
+.cal__foto { position: relative; cursor: crosshair; background: #000; border-radius: 10px; overflow: hidden; user-select: none; }
+.cal__foto img { display: block; width: 100%; height: auto; }
+.cal__foto svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cal__pt { stroke: #fff; stroke-width: 2px; }
+.cal__num { position: absolute; transform: translate(-50%, -50%); width: 22px; height: 22px; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); pointer-events: none; }
+.cal__plano { width: 100%; max-height: 75vh; background: #f8fafc; border-radius: 10px; cursor: crosshair; }
+.cal__terreno { fill: #eef2f7; stroke: #cbd5e1; stroke-width: 0.04; }
+.cal__pared { stroke: #334155; stroke-width: 0.12; stroke-linecap: round; }
+.cal__ambiente { font-size: 0.42px; fill: #64748b; text-anchor: middle; pointer-events: none; }
+.cal__cam line { stroke: #2563eb; stroke-width: 0.08; }
+.cal__cam circle { fill: #2563eb; }
+.cal__n { font-size: 0.32px; fill: #fff; text-anchor: middle; font-weight: 700; pointer-events: none; }
+.cal__hover circle { fill: none; stroke: #0f172a; stroke-width: 0.06; }
+.cal__hover line { stroke: #0f172a; stroke-width: 0.05; }
+.cal__calle { font-size: 0.4px; fill: #94a3b8; text-anchor: middle; }
+.cal__pares { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
+.cal__pares li { display: flex; align-items: center; gap: 8px; }
+.cal__dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; }

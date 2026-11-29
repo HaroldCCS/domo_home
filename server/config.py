@@ -58,6 +58,8 @@ class Camera:
         self.kind = raw["kind"]
         self.location = raw.get("location", "")
         self.floor = raw.get("floor", 1)
+        # Piso que se ve (si no es el de la cámara: p. ej. una del 2.º piso que mira al patio del 1.º).
+        self.ground_floor = raw.get("ground_floor")
         self.enabled = raw.get("enabled", True)
         self.note = raw.get("note", "")
         self.ptz = raw.get("ptz")
@@ -94,6 +96,7 @@ class Camera:
             "channel": self.channel,
             "location": self.location,
             "floor": self.floor,
+            "ground_floor": self.ground_floor,
             "enabled": self.enabled,
             "note": self.note,
             "ptz": bool(self.ptz),
@@ -107,6 +110,8 @@ class Config:
         dvr = raw.get("dvr", {})
         dvr = {k: expand(v) if isinstance(v, str) else v for k, v in dvr.items()}
         self.cameras = [Camera(c, dvr) for c in raw["cameras"]]
+        # Altura (m) de cada piso en el modelo 3D, para ubicar sin calibración. Por defecto 1 → 0 y 2 → 2,7.
+        self.floor_levels = raw.get("floor_levels")
         # Pares de cámaras que ven parte del mismo lugar (búsqueda de personas/gatos).
         self.overlaps = [tuple(p) for p in raw.get("overlaps", [])]
         self.by_id = {c.id: c for c in self.cameras}

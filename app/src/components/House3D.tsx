@@ -10,6 +10,7 @@ import { Fachada } from '../modelo/components/Fachada';
 import { Entorno } from '../modelo/components/Entorno';
 import { Estructura } from '../modelo/components/Estructura';
 import { CONDITION_LABEL, cameraCondition, type Camera, type Placement } from '../api';
+import type { HouseMark } from '../search/store';
 
 export type FiltroPiso = 'todo' | 1 | 2;
 
@@ -148,13 +149,15 @@ interface Props {
   onMarkerClick: (id: string) => void;
   onPickPoint: (p: THREE.Vector3, superficie: string, normal: THREE.Vector3 | null) => void;
   vistaRef: React.RefObject<{ general: () => void; planta: () => void } | null>;
+  /** Detecciones de una búsqueda ubicadas en la casa (fase 4). */
+  marks?: HouseMark[];
 }
 
 function seVePared(piso: 1 | 2 | 'doble', filtro: FiltroPiso) {
   return filtro === 'todo' || piso === 'doble' || piso === filtro;
 }
 
-export function House3D({ cameras, openIds, filtro, editing, editId, draft, onMarkerClick, onPickPoint, vistaRef }: Props) {
+export function House3D({ cameras, openIds, filtro, editing, editId, draft, onMarkerClick, onPickPoint, vistaRef, marks = [] }: Props) {
   const lim = useMemo(() => limites(CASA.paredes), []);
   const controles = useRef<CameraControls | null>(null);
 
@@ -214,8 +217,42 @@ export function House3D({ cameras, openIds, filtro, editing, editId, draft, onMa
         );
       })}
 
+      {marks
+        .filter((m) => filtro === 'todo' || m.floor === filtro)
+        .map((m, i) => (
+          <DetectionMark key={i} mark={m} />
+        ))}
+
       <CameraControls ref={controles} makeDefault minDistance={1} maxDistance={150} maxPolarAngle={Math.PI * 0.49} />
       <VistaInicial lim={lim} />
     </Canvas>
+  );
+}
+
+/** Un gato o una persona encontrada, en el punto de la casa donde se vio. */
+function DetectionMark({ mark }: { mark: HouseMark }) {
+  const y = mark.floor === 2 ? CASA.nivelPiso2 : 0;
+  return (
+    <group position={[mark.x, y, mark.z]}>
+      {/* Mancha en el piso: más grande si es aproximado (menos seguro). */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+        <circleGeometry args={[mark.approx ? 0.7 : 0.4, 32]} />
+        <meshBasicMaterial color={mark.color} transparent opacity={mark.approx ? 0.22 : 0.35} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 0.6, 0]}>
+        <cylinderGeometry args={[0.03, 0.03, 1.2, 8]} />
+        <meshStandardMaterial color={mark.color} />
+      </mesh>
+      <mesh position={[0, 1.25, 0]}>
+        <sphereGeometry args={[0.16, 24, 16]} />
+        <meshStandardMaterial color={mark.color} emissive={mark.color} emissiveIntensity={0.35} />
+      </mesh>
+      <Html position={[0, 1.55, 0]} center zIndexRange={[20, 0]}>
+        <div className="hmark" style={{ borderColor: mark.color }}>
+          <strong>{mark.label}</strong>
+          <small>{mark.detail}</small>
+        </div>
+      </Html>
+    </group>
   );
 }

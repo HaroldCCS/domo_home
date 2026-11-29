@@ -22,5 +22,7 @@
     }
   ],
   "_comentario_overlaps": "Pares de cámaras que ven parte del mismo lugar (para no contar dos veces en la búsqueda).",
+  "_comentario_floor_levels": "Altura de cada piso en el modelo 3D (m): para ubicar en la casa lo que ven las cámaras.",
+  "floor_levels": {"1": 0, "2": 2.7},
   "overlaps": [["patio", "entrada"]]
 }

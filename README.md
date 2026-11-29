@@ -7,6 +7,7 @@
 - 🔄 **Cámaras que giran** (ONVIF PTZ, p. ej. TP-Link Tapo C210): arrastrar la imagen, brújula con giros de 90°/180°, posición fijada y una "bola" tipo trackball en modo TV.
 - 📺 **Modo Monitor / TV** (`/monitor`): mosaico a pantalla completa que aprovecha al máximo la pantalla, manejable con el control remoto del TV.
 - 🔍 **Buscar personas o gatos** en todas las cámaras con **YOLO26** (Ultralytics): en un Mac con Apple Silicon (GPU) si está encendido, o en el servidor (CPU) si no. Historial con fotos y recuadros, re-análisis, **corrección a mano** (agregar, descartar, decir cuál gato o quién es) y **sugerencias** de identidad por parecido.
+- 📍 **¿Dónde fue visto?** Cada detección se ubica en la casa por su punto de apoyo: con una **calibración de 4+ puntos** por cámara (foto ↔ plano, homografía) o, sin ella, de forma aproximada con la ubicación de la cámara en el 3D (y lo que giró, si es PTZ). Se ve como marcadores en el modelo 3D, con la habitación, y lo que dos cámaras ven en el mismo punto cuenta una sola vez.
 - 🔒 **Código por cámara**: una cámara puede pedir código (cookie firmada, se revoca al cambiarlo). El video también queda protegido (nginx `auth_request`).
 - 👥 **Visitantes** sin usuarios ni claves: quién entra (persona, dispositivo, IP, MAC).
 - 🩺 **Salud**: reconexión automática del DVR, detección de imagen congelada y de "pantalla negra", estado del servidor (CPU, RAM, red, disco, temperatura).
@@ -30,7 +31,7 @@
 | Parte | Carpeta | Qué hace |
 |---|---|---|
 | Frontend | `app/` | React 19 + React Three Fiber (3D), Vite, PWA |
-| API | `server/` | aiohttp: cámaras, giro (ONVIF), salud, visitantes, códigos, búsquedas |
+| API | `server/` | aiohttp: cámaras, giro (ONVIF), salud, visitantes, códigos, búsquedas, ubicación (`locate.py`) |
 | Video | go2rtc | Binario oficial; su configuración la genera `server/go2rtc_config.py` |
 | Detector | `detector/` | `worker.py`: YOLO26 (detección) + YOLO26-cls (huellas), mismo programa en Mac y servidor |
 | Despliegue | `deploy/`, `scripts/` | systemd, nginx, `deploy.sh` (rsync por ssh) |

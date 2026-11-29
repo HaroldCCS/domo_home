@@ -24,6 +24,7 @@ Rutas:
   GET  /api/searches                     historial (con tamaño de cada una y el total)
   GET  /api/searches/{id}                detalle con recuadros · GET /api/searches/{id}/{cam}.jpg la foto
   POST /api/searches/{id}/reanalyze      volver a analizar (p. ej. con la Mac) · DELETE /api/searches/{id}
+  GET/PUT/DELETE /api/cameras/{id}/calibration   puntos foto ↔ plano para ubicar en la casa (server/locate.py)
   PUT  /api/searches/{id}/manual/{cam}   correcciones a mano de una foto (agregar, descartar, cuál es)
 
 Video: /go2rtc/* (nginx -> go2rtc). Corre detrás de nginx (deploy/nginx-domo-home.conf).
@@ -44,6 +45,7 @@ from config import DATA_DIR, ROOT, Config, load_env
 from go2rtc import Go2rtc, stream_name
 from health import HealthChecker
 from keeper import Keeper
+from locate import Locator
 from locks import Locks
 from onvif import OnvifPTZ, PTZError
 from search import Searches
@@ -78,7 +80,9 @@ class App:
         self.visitors = Visitors()
         self.locks = Locks(self.visitors.db, visitors_lock)
         # Nombre del stream de go2rtc → cámara (para saber qué cámara pide cada conexión de video).
-        self.searches = Searches(self.cfg, self.g2r, self.locks, self.visitors)
+        self.locator = Locator(self.cfg)
+        self.searches = Searches(self.cfg, self.g2r, self.locks, self.visitors, self.locator, self._place)
+        self.searches.pose = self._pose
         self.stream_cam = {stream_name(c, q): c for c in self.cfg.cameras if c.enabled for q in ("hd", "sd")}
         self.system = SystemMonitor(self.g2r)
 
@@ -89,6 +93,41 @@ class App:
         if check_access and not self.locks.has_access(request, cam.id):
             raise web.HTTPForbidden(text=json.dumps({"error": "locked"}), content_type="application/json")
         return cam
+
+    # ---------------------------------------------------------------- ubicar en la casa (fase 4)
+
+    def _place(self, cam_id):
+        """(ubicación en el 3D, posición fijada si la cámara gira)."""
+        cam = self.cfg.by_id[cam_id]
+        placement = self.cfg.placements().get(cam_id) or cam.default_placement
+        return placement, self.ptz_saved.get(cam_id, {}).get("fixed")
+
+    async def _pose(self, cam):
+        x, y = await asyncio.to_thread(self._ptz_client(cam).position)
+        return {"x": x, "y": y}
+
+    async def calibration_get(self, request):
+        cam = self.camera(request)
+        return web.json_response({"calibration": self.locator.public(cam.id)})
+
+    async def calibration_put(self, request):
+        cam = self.camera(request)
+        try:
+            body = await request.json()
+            pose = await self._pose(cam) if cam.ptz else None
+            who = self.searches.who(request.headers.get("X-Device-Id", "")[:64])
+            cal = self.locator.calibrate(cam.id, body["floor"], body["points"], pose, who)
+        except PTZError as e:
+            return json_error(502, f"no se pudo leer hacia dónde mira la cámara: {e}")
+        except (KeyError, TypeError, ValueError) as e:
+            return json_error(400, str(e))
+        log.info("calibración de %s: %d puntos, error %.2f m", cam.id, len(cal["points"]), cal["error_m"])
+        return web.json_response({"calibration": cal})
+
+    async def calibration_delete(self, request):
+        cam = self.camera(request)
+        self.locator.clear(cam.id)
+        return web.json_response({"calibration": None})
 
     # ---------------------------------------------------------------- cámaras con código
 
@@ -313,6 +352,7 @@ class App:
             cam = self.cfg.by_id[c["id"]]
             c["streams"] = {"hd": stream_name(cam, "hd"), "sd": stream_name(cam, "sd")}
             c["link"] = keep.get(stream_name(cam, cam.default_quality))
+            c["calibration"] = self.locator.public(cam.id)
             c["locked"] = self.locks.version(cam.id) is not None
             c["access"] = self.locks.has_access(request, cam.id)
             if cam.ptz:
@@ -472,6 +512,9 @@ def build(static_dir=None):
         web.delete("/api/cameras/{id}/placement", a.delete_placement),
         web.get("/api/cameras/{id}/snapshot.jpg", a.snapshot),
         web.post("/api/cameras/{id}/unlock", a.unlock),
+        web.get("/api/cameras/{id}/calibration", a.calibration_get),
+        web.put("/api/cameras/{id}/calibration", a.calibration_put),
+        web.delete("/api/cameras/{id}/calibration", a.calibration_delete),
         web.get("/api/auth/go2rtc", a.auth_go2rtc),
         web.get("/api/detector", a.detector),
         web.post("/api/searches", a.search_create),

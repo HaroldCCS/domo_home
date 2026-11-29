@@ -20,6 +20,7 @@ que se cruzan (overlaps en config/cameras.json) se da un mínimo y un máximo.
 import asyncio
 import json
 import logging
+import math
 import secrets
 import shutil
 import time
@@ -82,8 +83,13 @@ MANUAL_KINDS = ("added", "rejected", "labeled")
 
 
 class Searches:
-    def __init__(self, cfg, g2r, locks, visitors):
+    def __init__(self, cfg, g2r, locks, visitors, locator=None, place=None):
+        """locator: locate.Locator · place(cam_id) → (ubicación en el 3D, posición fijada si gira)
+        · pose: corrutina pose(cam) → {x, y} de una cámara que gira (o None)."""
         self.cfg = cfg
+        self.locator = locator
+        self.place = place
+        self.pose = None
         self.g2r = g2r
         self.locks = locks
         self.visitors = visitors
@@ -225,7 +231,14 @@ class Searches:
                     data = None
                 if data:
                     (self._path(sid) / f"{cam.id}.jpg").write_bytes(data)
-                    return {"id": cam.id, "name": cam.name, "file": f"{cam.id}.jpg", "quality": quality}
+                    shot = {"id": cam.id, "name": cam.name, "file": f"{cam.id}.jpg", "quality": quality}
+                    if cam.ptz and self.pose:
+                        # Hacia dónde miraba: para ubicar en la casa lo que se vea (fase 4).
+                        try:
+                            shot["pose"] = await self.pose(cam)
+                        except Exception:  # noqa: BLE001
+                            pass
+                    return shot
             return {"id": cam.id, "name": cam.name, "error": "sin imagen"}
 
         try:
@@ -470,21 +483,63 @@ class Searches:
                 if m2 and not m.get("emb"):
                     m["emb"] = m2["emb"]
 
+    # ------------------------------------------------------------ dónde (fase 4)
+
+    def where(self, rec, cam_id, box):
+        """Punto de la casa (x, z, piso) del recuadro, o None (ver server/locate.py)."""
+        if not self.locator or not self.place:
+            return None
+        cam = self.cfg.by_id.get(cam_id)
+        shot = next((c for c in rec["cameras"] if c["id"] == cam_id), {})
+        if cam is None or not shot.get("width"):
+            return None
+        placement, fixed = self.place(cam_id)
+        try:
+            return self.locator.locate(cam, placement, box["box"], shot["width"] / shot["height"], shot.get("pose"), fixed)
+        except Exception:  # noqa: BLE001
+            return None
+
+    SAME_SPOT_M = 1.2
+
     def summary(self, rec, visible):
-        """Conteo por cámara y total (mínimo-máximo si hay cámaras que se cruzan)."""
+        """Conteo por cámara y total.
+
+        - Lo que tiene identidad (marcado a mano) cuenta una vez por identidad.
+        - Lo ubicado en la casa: dos recuadros de cámaras que se cruzan a menos de 1,2 m en el
+          mismo piso son el mismo individuo.
+        - Lo demás: mínimo-máximo según las cámaras que se cruzan."""
         if not rec["analyses"]:
             return None
         done = rec["analyses"][-1]["results"]
-        counts, unknown, ids = {}, {}, []
+        counts, unknown, ids, spots = {}, {}, [], []
         for c in visible:
             if c not in done and not rec.get("manual", {}).get(c):
                 continue
             boxes = [b for b in self.effective(rec, c, suggest=False) if not b.get("rejected")]
             counts[c] = len(boxes)
-            unknown[c] = sum(1 for b in boxes if not b.get("identity"))
-            ids += [b["identity"] for b in boxes if b.get("identity")]
+            unknown[c] = 0
+            for b in boxes:
+                if b.get("identity"):
+                    ids.append(b["identity"])
+                    continue
+                w = self.where(rec, c, b)
+                if w:
+                    spots.append((c, w))
+                else:
+                    unknown[c] += 1
+        overlap = {frozenset(p) for p in self.cfg.overlaps}
+        clusters = []
+        for cam, w in spots:
+            for cl in clusters:
+                if all(cam != c2 and frozenset((cam, c2)) in overlap and w2["floor"] == w["floor"]
+                       and math.hypot(w2["x"] - w["x"], w2["z"] - w["z"]) < self.SAME_SPOT_M for c2, w2 in cl):
+                    cl.append((cam, w))
+                    break
+            else:
+                clusters.append([(cam, w)])
         lo, hi = count_range(unknown, self.cfg.overlaps, ids)
-        return {"counts": counts, "min": lo, "max": hi, "identities": sorted(set(ids))}
+        return {"counts": counts, "min": lo + len(clusters), "max": hi + len(clusters),
+                "identities": sorted(set(ids)), "merged": len(spots) - len(clusters)}
 
     def identities(self, target):
         """[{name, hint}] de config/detector.json (acepta también texto simple)."""
@@ -547,7 +602,7 @@ class Searches:
             "has_manual": any(rec.get("manual", {}).values()),
         }
         if full:
-            out["cameras"] = [{**c, "boxes": self.effective(rec, c["id"]),
+            out["cameras"] = [{**c, "boxes": [{**b, "where": self.where(rec, c["id"], b)} for b in self.effective(rec, c["id"])],
                                "manual": [{k: v for k, v in m.items() if k != "emb"}
                                           for m in rec.get("manual", {}).get(c["id"], [])]} for c in visible]
             out["identities"] = self.identities(rec["target"])

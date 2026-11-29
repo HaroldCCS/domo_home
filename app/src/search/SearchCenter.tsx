@@ -3,6 +3,9 @@ import { api, type DetectorWorker, type SearchDetail, type SearchEngine, type Se
 import { Icon } from '../components/Icon';
 import { running, search, useSearch } from './store';
 import { Shot } from './Shot';
+import { Calibrator } from './Calibrator';
+import { dentroDelTerreno, habitacion } from '../modelo/lib/plano';
+import type { HouseMark } from './store';
 
 /**
  * Búsqueda de personas / gatos (server/search.py): selector, aviso en segundo plano,
@@ -74,6 +77,7 @@ export function SearchCenter() {
         e.preventDefault();
         e.stopImmediatePropagation();
         if (panel.kind === 'detail') search.open({ kind: 'history' });
+        else if (panel.kind === 'calibrate') search.open(panel.back ?? null);
         else search.close();
       }
     };
@@ -119,6 +123,7 @@ export function SearchCenter() {
       {panel?.kind === 'menu' && <Menu />}
       {panel?.kind === 'history' && <History />}
       {panel?.kind === 'detail' && <Detail id={panel.id} />}
+      {panel?.kind === 'calibrate' && <Calibrator cameraId={panel.camera} onClose={() => search.open(panel.back ?? null)} />}
     </>
   );
 }
@@ -279,6 +284,11 @@ function Detail({ id }: { id: string }) {
     search.open({ kind: 'history' });
   };
   const names = Object.fromEntries(d.cameras.map((c) => [c.id, c.name]));
+  const marks = houseMarks(d);
+  const verEnCasa = () => {
+    search.showInHouse({ searchId: d.id, title: `${t.label} · ${fecha(d.created_at)}`, marks });
+    if (location.pathname.startsWith('/monitor') || location.pathname.startsWith('/tv')) location.href = '/';
+  };
   const mac = workers.find((w) => w.id === 'mac');
 
   return (
@@ -296,6 +306,11 @@ function Detail({ id }: { id: string }) {
           </span>
         )}
         <span className="mon__spacer" />
+        {marks.length > 0 && (
+          <button className="btn btn--sm" onClick={verEnCasa} title="Ver dónde está cada uno en el modelo 3D de la casa">
+            <Icon name="cube" size={16} /> Ver en la casa
+          </button>
+        )}
         {!running(d) && (
           <>
             {mac?.ready && d.engine?.id !== 'mac' && (
@@ -357,6 +372,7 @@ function Detail({ id }: { id: string }) {
                     </button>
                   )}
                 </figcaption>
+                {c.file && <Ubicaciones cam={c} target={d.target} onCalibrate={() => search.open({ kind: 'calibrate', camera: c.id, back: { kind: 'detail', id: d.id } })} />}
               </figure>
             );
           })}
@@ -375,6 +391,65 @@ function Detail({ id }: { id: string }) {
           </details>
         )}
       </div>
+    </div>
+  );
+}
+
+const PALETA = ['#22c55e', '#3b82f6', '#f59e0b', '#ec4899', '#a855f7', '#14b8a6', '#ef4444'];
+
+function nombreBox(b: SearchDetail['cameras'][number]['boxes'][number], target: SearchTarget) {
+  return b.identity ?? (b.suggestion ? `¿${b.suggestion.identity}?` : TARGET[target].one);
+}
+
+/** Detecciones ubicadas de una búsqueda, listas para pintar en la casa 3D. */
+function houseMarks(d: SearchDetail): HouseMark[] {
+  const ids = d.identities.map((i) => i.name);
+  const out: HouseMark[] = [];
+  for (const c of d.cameras) {
+    for (const b of c.boxes) {
+      if (b.rejected || !b.where || !dentroDelTerreno(b.where.x, b.where.z)) continue;
+      const who = b.identity ?? b.suggestion?.identity;
+      const k = who ? ids.indexOf(who) : -1;
+      const room = habitacion(b.where.x, b.where.z, b.where.floor);
+      out.push({
+        x: b.where.x,
+        z: b.where.z,
+        floor: b.where.floor,
+        label: nombreBox(b, d.target),
+        detail: `${room ?? `piso ${b.where.floor}`} · visto por ${c.name}${b.where.method === 'aproximada' ? ' · aproximado' : ''}`,
+        color: k >= 0 ? PALETA[(k + 1) % PALETA.length] : PALETA[0],
+        approx: b.where.method === 'aproximada',
+      });
+    }
+  }
+  return out;
+}
+
+function Ubicaciones({ cam, target, onCalibrate }: { cam: SearchDetail['cameras'][number]; target: SearchTarget; onCalibrate: () => void }) {
+  const boxes = cam.boxes.filter((b) => !b.rejected);
+  const approx = boxes.some((b) => !b.where || b.where.method === 'aproximada' || !dentroDelTerreno(b.where.x, b.where.z));
+  return (
+    <div className="sloc">
+      {boxes.map((b, i) => (
+        <span key={i} className="sloc__item">
+          <Icon name="pin" size={13} /> {nombreBox(b, target)}:{' '}
+          {b.where && !dentroDelTerreno(b.where.x, b.where.z) ? (
+            <small>fuera de la casa (falta calibrar)</small>
+          ) : b.where ? (
+            <>
+              {habitacion(b.where.x, b.where.z, b.where.floor) ?? `piso ${b.where.floor}`}
+              <small> ({b.where.x.toFixed(1)}, {b.where.z.toFixed(1)} m{b.where.method === 'aproximada' ? ' · aprox.' : ''})</small>
+            </>
+          ) : (
+            <small>sin ubicar</small>
+          )}
+        </span>
+      ))}
+      {(approx || boxes.length === 0) && (
+        <button className="link-btn sloc__cal" onClick={onCalibrate} title="Tocar 4 puntos del piso en la foto y en el plano para ubicar con precisión">
+          Calibrar esta cámara
+        </button>
+      )}
     </div>
   );
 }

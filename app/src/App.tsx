@@ -10,6 +10,7 @@ const House3D = lazy(() => import('./components/House3D').then((m) => ({ default
 import { Icon } from './components/Icon';
 import { UpdateGate } from './components/Gates';
 import { SearchButton, SearchCenter } from './search/SearchCenter';
+import { search, useSearch } from './search/store';
 import { VisitorGate } from './components/VisitorGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { VisitorsView } from './components/VisitorsView';
@@ -57,6 +58,11 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const vistaRef = useRef<{ general: () => void; planta: () => void } | null>(null);
   const [me, setMe] = useState<Device | null>(null);
+  const { house } = useSearch();
+  // "Ver en la casa" desde una búsqueda: se pasa a la vista 3D.
+  useEffect(() => {
+    if (house) setView('3d');
+  }, [house]);
 
   // Al abrir: registrar este dispositivo (nombre, IP, MAC) en el servidor.
   useEffect(() => {
@@ -237,9 +243,19 @@ export default function App() {
               onMarkerClick={onMarkerClick}
               onPickPoint={onPickPoint}
               vistaRef={vistaRef}
+              marks={house?.marks}
             />
             </Suspense>
             </ErrorBoundary>
+            {house && (
+              <div className="hbanner">
+                <Icon name="search" size={14} /> {house.title} · {house.marks.length} {house.marks.length === 1 ? 'ubicado' : 'ubicados'}
+                <button className="link-btn" onClick={() => search.open({ kind: 'detail', id: house.searchId })}>Ver fotos</button>
+                <button className="icon-btn" onClick={() => search.clearHouse()} aria-label="Quitar de la casa" title="Quitar de la casa">
+                  <Icon name="close" size={14} />
+                </button>
+              </div>
+            )}
             <div className="stage__tools">
               <div className="seg" role="radiogroup" aria-label="Piso">
                 {([['todo', 'Todo'], [1, 'Piso 1'], [2, 'Piso 2']] as [FiltroPiso, string][]).map(([f, n]) => (
@@ -281,6 +297,9 @@ export default function App() {
                       <button className="btn btn--primary" onClick={save} disabled={saving}>{saving ? 'Guardando…' : 'Guardar'}</button>
                       <button className="btn" onClick={() => { setEditId(null); setDraft(null); }}>Cancelar</button>
                       <button className="btn btn--ghost" onClick={reset} title="Volver a la ubicación de config/cameras.json">Restablecer</button>
+                      <button className="btn btn--ghost" onClick={() => search.open({ kind: 'calibrate', camera: editId! })} title="Tocar puntos del piso en la foto y en el plano para ubicar con precisión lo que ve la cámara">
+                        Calibrar piso
+                      </button>
                     </div>
                   </>
                 )}
