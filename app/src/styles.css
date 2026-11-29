@@ -511,3 +511,4 @@ a.tab { text-decoration: none; }
 .cal__pares li { display: flex; align-items: center; gap: 8px; }
 .cal__dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; }
 .chip--anon { border-style: dashed; }
+.pantalla__msg { background: rgba(15, 17, 21, 0.85); color: #e5e7eb; padding: 4px 10px; border-radius: 8px; font-size: 13px; white-space: nowrap; }

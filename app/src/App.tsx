@@ -15,7 +15,7 @@ import { VisitorGate } from './components/VisitorGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { VisitorsView } from './components/VisitorsView';
 import { ServerView } from './components/ServerView';
-import { deviceId, inferDeviceType, platformLabel, setDeviceId } from './device';
+import { deviceId, inferDeviceType, isMobileOrTablet, platformLabel, setDeviceId } from './device';
 import type { Device } from './api';
 
 type View = '3d' | 'cards' | 'visitors' | 'server';
@@ -52,6 +52,8 @@ export default function App() {
   const [openIds, setOpenIds] = useState<string[]>(() => leer('open', []));
   const [expanded, setExpanded] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroPiso>('todo');
+  // Pantallas con video en vivo en el 3D: encendidas en computador, apagadas en celular (batería).
+  const [pantallas, setPantallas] = useState<boolean>(() => leer('pantallas', !isMobileOrTablet()));
   const [editing, setEditing] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Placement | null>(null);
@@ -104,6 +106,7 @@ export default function App() {
   };
   useEffect(() => guardar('view', view), [view]);
   useEffect(() => guardar('open', openIds), [openIds]);
+  useEffect(() => guardar('pantallas', pantallas), [pantallas]);
 
   const toggle = (id: string) => {
     if (!cameras.find((c) => c.id === id)?.enabled) return;
@@ -244,6 +247,7 @@ export default function App() {
               onPickPoint={onPickPoint}
               vistaRef={vistaRef}
               marks={house?.marks}
+              pantallas={pantallas}
             />
             </Suspense>
             </ErrorBoundary>
@@ -264,6 +268,13 @@ export default function App() {
                   </button>
                 ))}
               </div>
+              <button
+                className={`tool-btn ${pantallas ? 'tool-btn--on' : ''}`}
+                onClick={() => setPantallas((v) => !v)}
+                title="Mostrar el video en vivo de cada cámara en el modelo (gasta más batería y datos)"
+              >
+                <Icon name="tv" size={16} /> Pantallas
+              </button>
               <button className={`tool-btn ${editing ? 'tool-btn--on' : ''}`} onClick={() => (editing ? stopEdit() : setEditing(true))}>
                 <Icon name="pin" size={16} /> {editing ? 'Terminar de ubicar' : 'Ubicar cámaras'}
               </button>

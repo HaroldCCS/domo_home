@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { CameraControls, Html } from '@react-three/drei';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Billboard, CameraControls, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { CASA } from '@casa/casa';
 import { FACHADA } from '@casa/fachada';
@@ -11,6 +11,8 @@ import { Entorno } from '../modelo/components/Entorno';
 import { Estructura } from '../modelo/components/Estructura';
 import { CONDITION_LABEL, cameraCondition, type Camera, type Placement } from '../api';
 import type { HouseMark } from '../search/store';
+import { api } from '../api';
+import { loadPlayer, type DomoVideoElement } from '../video/go2rtcVideo';
 
 export type FiltroPiso = 'todo' | 1 | 2;
 
@@ -151,13 +153,15 @@ interface Props {
   vistaRef: React.RefObject<{ general: () => void; planta: () => void } | null>;
   /** Detecciones de una búsqueda ubicadas en la casa (fase 4). */
   marks?: HouseMark[];
+  /** Pantallas con el video en vivo de cada cámara, flotando al final de su cono. */
+  pantallas?: boolean;
 }
 
 function seVePared(piso: 1 | 2 | 'doble', filtro: FiltroPiso) {
   return filtro === 'todo' || piso === 'doble' || piso === filtro;
 }
 
-export function House3D({ cameras, openIds, filtro, editing, editId, draft, onMarkerClick, onPickPoint, vistaRef, marks = [] }: Props) {
+export function House3D({ cameras, openIds, filtro, editing, editId, draft, onMarkerClick, onPickPoint, vistaRef, marks = [], pantallas = false }: Props) {
   const lim = useMemo(() => limites(CASA.paredes), []);
   const controles = useRef<CameraControls | null>(null);
 
@@ -217,6 +221,18 @@ export function House3D({ cameras, openIds, filtro, editing, editId, draft, onMa
         );
       })}
 
+      {pantallas && !editing && (
+        <>
+          {cameras
+            .filter((c) => c.enabled && c.placement && (filtro === 'todo' || c.floor === filtro))
+            .map((c) => (
+              <Pantalla key={c.id} camera={c} placement={c.placement!} onClick={() => onMarkerClick(c.id)} />
+            ))}
+          {/* El 3D solo se redibuja cuando algo cambia; con video hay que redibujar seguido. */}
+          <Redibujar fps={15} />
+        </>
+      )}
+
       {marks
         .filter((m) => filtro === 'todo' || m.floor === filtro)
         .map((m, i) => (
@@ -254,5 +270,140 @@ function DetectionMark({ mark }: { mark: HouseMark }) {
         </div>
       </Html>
     </group>
+  );
+}
+
+/** Redibuja la escena a `fps` cuadros por segundo (para que el video de las pantallas se mueva). */
+function Redibujar({ fps }: { fps: number }) {
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => {
+    const t = window.setInterval(() => invalidate(), 1000 / fps);
+    return () => window.clearInterval(t);
+  }, [fps, invalidate]);
+  return null;
+}
+
+const ANCHO_PANTALLA = 1.9;
+const DISTANCIA_PANTALLA = 2.2;
+
+/**
+ * Pantalla con el video en vivo de una cámara, al final de su cono y unida a ella por una
+ * línea. Siempre mira hacia quien ve la casa (Billboard). Usa el sub-stream (SD): a ese tamaño
+ * no se nota y gasta mucho menos. El reproductor de go2rtc vive fuera de la vista, como fuente
+ * de la textura.
+ */
+function Pantalla({ camera, placement, onClick }: { camera: Camera; placement: Placement; onClick: () => void }) {
+  const [tex, setTex] = useState<THREE.CanvasTexture | null>(null);
+  const [aspect, setAspect] = useState(16 / 9);
+  const [hover, setHover] = useState(false);
+  const bloqueada = !!camera.locked && !camera.access;
+  const cond = cameraCondition(camera);
+
+  useEffect(() => {
+    if (bloqueada) return;
+    let alive = true;
+    let el: DomoVideoElement | null = null;
+    let t: THREE.CanvasTexture | null = null;
+    loadPlayer().then(() => {
+      if (!alive) return;
+      el = document.createElement('domo-video') as DomoVideoElement;
+      el.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;z-index:-1';
+      document.body.appendChild(el);
+      // DVR: el stream HD ya está siempre conectado (abrir el SD pediría otra sesión y el DVR la
+      // rechaza por cupo). Las demás (Tapo): el SD, más liviano.
+      el.src = api.streamUrl(camera.keep_alive ? camera.streams.hd : camera.streams.sd);
+      const v = el.video;
+      if (!v) return;
+      v.playsInline = true;
+      v.addEventListener('loadedmetadata', () => v.videoWidth && setAspect(v.videoWidth / v.videoHeight));
+      video.current = v;
+      // El cuadro del video se copia a un lienzo pequeño y ese lienzo es la textura: subir el
+      // <video> de WebRTC directo a WebGL da negro en algunos navegadores cuando no se ve.
+      const c = document.createElement('canvas');
+      c.width = 480;
+      c.height = 270;
+      lienzo.current = c;
+      t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.minFilter = THREE.LinearFilter;
+      t.generateMipmaps = false;
+      setTex(t);
+    });
+    return () => {
+      alive = false;
+      el?.remove();
+      t?.dispose();
+    };
+  }, [camera.id, camera.streams.sd, camera.streams.hd, camera.keep_alive, bloqueada]);
+
+  const video = useRef<HTMLVideoElement | null>(null);
+  const lienzo = useRef<HTMLCanvasElement | null>(null);
+  const ultimo = useRef(-1);
+  useFrame(() => {
+    const v = video.current;
+    const c = lienzo.current;
+    if (!tex || !v || !c || v.readyState < 2 || v.currentTime === ultimo.current) return;
+    ultimo.current = v.currentTime;
+    const h = Math.round((c.width * v.videoHeight) / (v.videoWidth || 16)) || 270;
+    if (c.height !== h) c.height = h;
+    c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height);
+    tex.needsUpdate = true;
+  });
+
+  const dir = useMemo(() => direccion(placement), [placement]);
+  const centro = useMemo(
+    () => new THREE.Vector3(...placement.position).add(dir.clone().multiplyScalar(DISTANCIA_PANTALLA)),
+    [placement.position, dir],
+  );
+  const linea = useMemo(
+    () => new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...placement.position), centro]),
+    [placement.position, centro],
+  );
+  useEffect(() => () => linea.dispose(), [linea]);
+
+  const w = ANCHO_PANTALLA;
+  const h = w / aspect;
+  const handlers = {
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      onClick();
+    },
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation();
+      setHover(true);
+      document.body.style.cursor = 'pointer';
+    },
+    onPointerOut: () => {
+      setHover(false);
+      document.body.style.cursor = '';
+    },
+  };
+
+  return (
+    <>
+      <lineSegments geometry={linea} raycast={() => null}>
+        <lineBasicMaterial color={AZUL} transparent opacity={0.6} />
+      </lineSegments>
+      <Billboard position={centro}>
+        {/* Marco */}
+        <mesh position={[0, 0, -0.08]} raycast={() => null} renderOrder={1}>
+          <planeGeometry args={[w + 0.1, h + 0.1]} />
+          <meshBasicMaterial color={hover ? VERDE : '#0f1115'} polygonOffset polygonOffsetFactor={4} polygonOffsetUnits={4} />
+        </mesh>
+        <mesh {...handlers} renderOrder={2}>
+          <planeGeometry args={[w, h]} />
+          {tex && !bloqueada && cond === 'ok' ? (
+            <meshBasicMaterial key="video" map={tex} color="#ffffff" toneMapped={false} />
+          ) : (
+            <meshBasicMaterial key="vacia" color="#1b1f27" />
+          )}
+        </mesh>
+        {(bloqueada || cond !== 'ok') && (
+          <Html center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+            <div className="pantalla__msg">{bloqueada ? '🔒 Pide código' : CONDITION_LABEL[cond]}</div>
+          </Html>
+        )}
+      </Billboard>
+    </>
   );
 }
