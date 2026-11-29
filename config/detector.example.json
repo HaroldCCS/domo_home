@@ -1,17 +1,63 @@
 {
   "_comentario": "EJEMPLO. Copia como config/detector.json (no se sube a git). Detectores YOLO en orden de preferencia: el primero que responda analiza (p. ej. un Mac con GPU y, de respaldo, el servidor).",
   "workers": [
-    { "id": "mac", "label": "Mac (GPU)", "url": "http://192.168.1.50:8093" },
-    { "id": "servidor", "label": "Servidor", "url": "http://127.0.0.1:8093" }
+    {
+      "id": "mac",
+      "label": "Mac (GPU)",
+      "url": "http://192.168.1.50:8093"
+    },
+    {
+      "id": "servidor",
+      "label": "Servidor",
+      "url": "http://127.0.0.1:8093"
+    }
   ],
   "targets": {
-    "person": { "label": "Personas", "singular": "persona", "plural": "personas", "coco": ["person"], "conf": 0.35 },
-    "cat": { "label": "Gatos", "singular": "gato", "plural": "gatos", "coco": ["cat"], "conf": 0.25 }
+    "person": {
+      "label": "Personas",
+      "singular": "persona",
+      "plural": "personas",
+      "coco": [
+        "person"
+      ],
+      "conf": 0.35
+    },
+    "cat": {
+      "label": "Gatos",
+      "singular": "gato",
+      "plural": "gatos",
+      "coco": [
+        "cat"
+      ],
+      "conf": 0.25
+    }
   },
-  "_comentario_identities": "Para corregir a mano y reconocer cuál es: los gatos ({name, hint}) y las personas de la casa (también se usan al registrar visitantes).",
+  "_comentario_identities": "Para corregir a mano y reconocer cuál es: los gatos ({name, hint}) y las personas de la casa (también se usan al registrar visitantes). «anonymous»: true = alguien sin identificar (desconocido): no se une con otros al contar, no se usa para sugerir y no aparece al registrar visitantes.",
   "identities": {
-    "cat": [{ "name": "Michi", "hint": "gris" }, { "name": "Pelusa", "hint": "negra" }],
-    "person": ["Ana", "Luis"]
+    "cat": [
+      {
+        "name": "Michi",
+        "hint": "gris"
+      },
+      {
+        "name": "Pelusa",
+        "hint": "negra"
+      },
+      {
+        "name": "Otro gato",
+        "hint": "de afuera",
+        "anonymous": true
+      }
+    ],
+    "person": [
+      "Ana",
+      "Luis",
+      {
+        "name": "Desconocido",
+        "hint": "visita o alguien de la calle",
+        "anonymous": true
+      }
+    ]
   },
   "retention_days": 365
 }

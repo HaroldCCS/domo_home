@@ -221,7 +221,7 @@ export interface SearchSummary {
 export interface SearchDetail extends SearchSummary {
   cameras: { id: string; name: string; file?: string; error?: string; width?: number; height?: number; boxes: SearchBox[]; manual: ManualEntry[] }[];
   /** Para la corrección a mano: los gatos o las personas de la casa (config/detector.json). */
-  identities: { name: string; hint: string | null }[];
+  identities: { name: string; hint: string | null; anonymous?: boolean }[];
   viewers: string[];
   analyses: { worker: SearchEngine; started_at: number; ms: number; found: number }[];
   overlaps: [string, string][];

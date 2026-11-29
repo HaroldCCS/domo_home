@@ -390,9 +390,12 @@ class Searches:
         if version == self._version:
             return cached
         g = {}
+        anon = {t: self.anonymous(t) for t in self.det.get("targets", {})}
         for rec in self._all():
             for cam, entries in rec.get("manual", {}).items():
                 for m in entries:
+                    if m.get("identity") in anon.get(rec["target"], ()):
+                        continue  # un desconocido no sirve de ejemplo para reconocer a nadie
                     if m.get("identity") and m.get("emb") and m["kind"] in ("labeled", "added"):
                         g.setdefault(rec["target"], []).append((m["identity"], m["emb"], rec["id"], cam, m["box"]))
         self._gallery = (self._version, g)
@@ -512,6 +515,7 @@ class Searches:
             return None
         done = rec["analyses"][-1]["results"]
         counts, unknown, ids, spots = {}, {}, [], []
+        anon = self.anonymous(rec["target"])
         for c in visible:
             if c not in done and not rec.get("manual", {}).get(c):
                 continue
@@ -519,7 +523,7 @@ class Searches:
             counts[c] = len(boxes)
             unknown[c] = 0
             for b in boxes:
-                if b.get("identity"):
+                if b.get("identity") and b["identity"] not in anon:
                     ids.append(b["identity"])
                     continue
                 w = self.where(rec, c, b)
@@ -542,9 +546,13 @@ class Searches:
                 "identities": sorted(set(ids)), "merged": len(spots) - len(clusters)}
 
     def identities(self, target):
-        """[{name, hint}] de config/detector.json (acepta también texto simple)."""
-        return [i if isinstance(i, dict) else {"name": i, "hint": None}
+        """[{name, hint, anonymous}] de config/detector.json (acepta también texto simple).
+        anonymous = "Desconocido" / "Otro gato": cada uno es alguien distinto."""
+        return [{"hint": None, "anonymous": False, **i} if isinstance(i, dict) else {"name": i, "hint": None, "anonymous": False}
                 for i in self.det.get("identities", {}).get(target, [])]
+
+    def anonymous(self, target):
+        return {i["name"] for i in self.identities(target) if i["anonymous"]}
 
     def set_manual(self, sid, cam, entries, who):
         """Reemplaza las correcciones a mano de una foto."""

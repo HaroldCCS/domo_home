@@ -510,3 +510,4 @@ a.tab { text-decoration: none; }
 .cal__pares { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
 .cal__pares li { display: flex; align-items: center; gap: 8px; }
 .cal__dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; }
+.chip--anon { border-style: dashed; }

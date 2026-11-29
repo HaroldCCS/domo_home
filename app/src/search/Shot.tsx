@@ -191,8 +191,8 @@ export function Shot({
                 </div>
               )}
               <div className="people__chips">
-                {d.identities.map(({ name, hint }) => (
-                  <button key={name} className={`chip ${selected.identity === name ? 'chip--on' : ''}`} disabled={busy} onClick={() => setIdentity(selected.identity === name ? null : name)}>
+                {d.identities.map(({ name, hint, anonymous }) => (
+                  <button key={name} className={`chip ${anonymous ? 'chip--anon' : ''} ${selected.identity === name ? 'chip--on' : ''}`} disabled={busy} onClick={() => setIdentity(selected.identity === name ? null : name)}>
                     {name}
                     {hint && <small className="chip__hint"> · {hint}</small>}
                   </button>

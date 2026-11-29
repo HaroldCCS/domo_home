@@ -30,7 +30,9 @@ def _people():
     """Personas de la casa (identities.person de config/detector.json): cada dispositivo se
     puede relacionar con una. Si entra alguien más, se usa el nombre libre del dispositivo."""
     try:
-        return tuple(json.loads(DETECTOR_FILE.read_text()).get("identities", {}).get("person", []))
+        people = json.loads(DETECTOR_FILE.read_text()).get("identities", {}).get("person", [])
+        return tuple(p if isinstance(p, str) else p["name"] for p in people
+                     if isinstance(p, str) or not p.get("anonymous"))
     except (OSError, ValueError):
         return ()
 
