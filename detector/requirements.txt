@@ -1,0 +1,5 @@
+# Detector (detector/worker.py). En el servidor va en /opt/domo_home/.venv-detector con torch CPU:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r detector/requirements.txt && pip uninstall -y opencv-python && pip install opencv-python-headless
+ultralytics==8.4.48
+aiohttp

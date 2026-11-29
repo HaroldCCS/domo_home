@@ -1,0 +1,17 @@
+# Domo Home: API + relay de video de las cámaras (ver /opt/domo_home)
+[Unit]
+Description=Domo Home - camaras de la casa
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=casa
+WorkingDirectory=/opt/domo_home/server
+Environment=DOMO_HOME_ROOT=/opt/domo_home
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/domo_home/.venv/bin/python app.py --host 127.0.0.1 --port 8091
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

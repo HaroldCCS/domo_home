@@ -1,0 +1,20 @@
+# Domo Home: detector YOLO del servidor (respaldo de la Mac). Ver detector/worker.py.
+# Solo escucha en 127.0.0.1:8093; lo usa domo-home (server/search.py) cuando la Mac no responde.
+[Unit]
+Description=Domo Home - detector de personas y gatos (YOLO, CPU)
+After=network-online.target
+
+[Service]
+User=casa
+WorkingDirectory=/opt/domo_home/data/models
+Environment=YOLO_CONFIG_DIR=/opt/domo_home/data/models/.ultralytics
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/domo_home/.venv-detector/bin/python /opt/domo_home/detector/worker.py --model /opt/domo_home/data/models/yolo26x.pt --imgsz 1280 --embed-model /opt/domo_home/data/models/yolo26x-cls.pt --name servidor --host 127.0.0.1 --port 8093
+# Baja prioridad: el video y la API van primero.
+Nice=10
+CPUWeight=50
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

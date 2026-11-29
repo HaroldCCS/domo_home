@@ -1,0 +1,30 @@
+.env
+.venv/
+/data/
+app/node_modules/
+app/dist/
+__pycache__/
+.DS_Store
+*.local
+app/tsconfig.tsbuildinfo
+
+# ---- Datos privados de la casa: se quedan en tu equipo, no se publican ----
+# Cámaras reales (IPs, ubicaciones) y detectores/personas: se publican los *.example.json.
+/config/cameras.json
+/config/detector.json
+/config/respaldo/
+# Plano real de la casa: se publica una casa de ejemplo (app/src/modelo/data-ejemplo/).
+/app/src/modelo/data-local/
+# Dominio, servidor y IPs para desplegar.
+/deploy/deploy.env
+/deploy/*.generated.conf
+/detector/mac.env
+# Notas personales (vault de Obsidian) y configuración local del editor.
+/00 Inicio.md
+/01 Estado/
+/02 Arquitectura/
+/03 Operación/
+/04 Fases futuras/
+/05 Bitácora/
+/.obsidian/
+/.claude/

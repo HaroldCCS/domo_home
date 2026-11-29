@@ -1,0 +1,26 @@
+{
+  "_comentario": "EJEMPLO. Copia este archivo como config/cameras.json (que no se sube a git) y pon tus cámaras. Las claves van en .env (${VARIABLE}). placement: posición en el modelo 3D [x, y, z] en metros, yaw/pitch en grados, fov = ángulo de visión.",
+  "dvr": { "host": "192.168.1.10", "rtsp_port": 554, "user": "admin", "password": "${DVR_PASS}", "fixed_fps": 12 },
+  "cameras": [
+    {
+      "id": "patio", "name": "Patio", "kind": "dvr", "channel": 1,
+      "location": "Esquina del fondo, mirando a la casa", "floor": 1,
+      "placement": { "position": [0.3, 2.4, 0.3], "yaw": 45, "pitch": -35, "fov": 95 }
+    },
+    {
+      "id": "entrada", "name": "Entrada", "kind": "dvr", "channel": 2,
+      "location": "Sobre la puerta, mirando a la calle", "floor": 1,
+      "placement": { "position": [6, 2.4, 12.3], "yaw": 0, "pitch": -40, "fov": 95 }
+    },
+    {
+      "id": "cuarto", "name": "Cuarto (gira)", "kind": "tapo",
+      "url_hd": "rtsp://${TAPO_USER}:${TAPO_PASS}@192.168.1.20:554/stream1",
+      "url_sd": "rtsp://${TAPO_USER}:${TAPO_PASS}@192.168.1.20:554/stream2",
+      "location": "2.º piso, sobre el mueble", "floor": 2, "default_quality": "hd",
+      "ptz": { "onvif_port": 2020, "pan_widths_per_unit": 1.9, "tilt_heights_per_unit": 0.78, "pan_deg_per_unit": 167, "tilt_deg_per_unit": 57 },
+      "placement": { "position": [2, 3.6, 11.5], "yaw": 180, "pitch": -15, "fov": 100 }
+    }
+  ],
+  "_comentario_overlaps": "Pares de cámaras que ven parte del mismo lugar (para no contar dos veces en la búsqueda).",
+  "overlaps": [["patio", "entrada"]]
+}

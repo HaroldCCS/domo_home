@@ -1,0 +1,17 @@
+# go2rtc: recibe el RTSP de las cámaras y lo entrega por WebRTC / MSE / HLS (ver /opt/domo_home)
+[Unit]
+Description=Domo Home - go2rtc (video de las camaras)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=casa
+WorkingDirectory=/opt/domo_home
+Environment=DOMO_HOME_ROOT=/opt/domo_home
+ExecStartPre=/opt/domo_home/.venv/bin/python /opt/domo_home/server/go2rtc_config.py
+ExecStart=/opt/domo_home/bin/go2rtc -config /opt/domo_home/data/go2rtc.yaml
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
