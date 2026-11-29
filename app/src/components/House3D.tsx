@@ -129,13 +129,13 @@ function CameraMarker({ camera, placement, open, editing, selected, onClick }: M
         <cylinderGeometry args={[0.012, 0.012, placement.position[1], 6]} />
         <meshBasicMaterial color={color} transparent opacity={0.45} />
       </mesh>
-      <Html center position={[0, 0.45, 0]} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
+      <Etiqueta center position={[0, 0.45, 0]} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
         <div className={`marker-label ${open ? 'marker-label--open' : ''} ${hover ? 'marker-label--hover' : ''} ${cond !== 'ok' ? 'marker-label--off' : ''}`}>
           {open && <span className="dot dot--live" />}
           {camera.name}
           {cond !== 'ok' && <small>· {CONDITION_LABEL[cond].toLowerCase()}</small>}
         </div>
-      </Html>
+      </Etiqueta>
     </group>
   );
 }
@@ -263,12 +263,12 @@ function DetectionMark({ mark }: { mark: HouseMark }) {
         <sphereGeometry args={[0.16, 24, 16]} />
         <meshStandardMaterial color={mark.color} emissive={mark.color} emissiveIntensity={0.35} />
       </mesh>
-      <Html position={[0, 1.55, 0]} center zIndexRange={[20, 0]}>
+      <Etiqueta position={[0, 1.55, 0]} center zIndexRange={[20, 0]}>
         <div className="hmark" style={{ borderColor: mark.color }}>
           <strong>{mark.label}</strong>
           <small>{mark.detail}</small>
         </div>
-      </Html>
+      </Etiqueta>
     </group>
   );
 }
@@ -345,7 +345,12 @@ function Pantalla({ camera, placement, onClick }: { camera: Camera; placement: P
     if (!tex || !v || !c || v.readyState < 2 || v.currentTime === ultimo.current) return;
     ultimo.current = v.currentTime;
     const h = Math.round((c.width * v.videoHeight) / (v.videoWidth || 16)) || 270;
-    if (c.height !== h) c.height = h;
+    if (c.height !== h) {
+      // Cambió la proporción (p. ej. Entrada es casi vertical): la textura ya reservada en la
+      // GPU tiene el tamaño anterior y no acepta el nuevo (sale negra). Se libera y se recrea.
+      c.height = h;
+      tex.dispose();
+    }
     c.getContext('2d')?.drawImage(v, 0, 0, c.width, c.height);
     tex.needsUpdate = true;
   });
@@ -399,11 +404,27 @@ function Pantalla({ camera, placement, onClick }: { camera: Camera; placement: P
           )}
         </mesh>
         {(bloqueada || cond !== 'ok') && (
-          <Html center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+          <Etiqueta center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
             <div className="pantalla__msg">{bloqueada ? '🔒 Pide código' : CONDITION_LABEL[cond]}</div>
-          </Html>
+          </Etiqueta>
         )}
       </Billboard>
     </>
   );
+}
+
+/**
+ * <Html> de drei que se monta recién cuando el lienzo 3D ya está en la página. Si se monta
+ * antes, el contenedor cambia mientras el 3D arranca y drei crea uno nuevo sin volver a ponerle
+ * el contenido (quedaba vacío el nombre de la primera cámara, Entrada).
+ */
+function Etiqueta(props: React.ComponentProps<typeof Html>) {
+  const enPagina = useThree((st) => !!st.gl.domElement.parentNode);
+  const [listo, setListo] = useState(false);
+  useEffect(() => {
+    if (!enPagina) return;
+    const t = window.setTimeout(() => setListo(true), 0);
+    return () => window.clearTimeout(t);
+  }, [enPagina]);
+  return listo ? <Html {...props} /> : null;
 }
